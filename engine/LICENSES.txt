@@ -1,0 +1,9 @@
+What runs here, and its licence
+sherpa-onnx 1.13.8 (sherpa.js, sherpa-asr.js, sherpa-tts.js, sherpa.wasm): Apache 2.0, github.com/k2-fsa/sherpa-onnx. Changed for Kothachitro only to read files from memory in a browser (tools/build_phone_engine.py).
+  It includes ONNX Runtime (MIT) and espeak-ng (GPL 3.0, github.com/espeak-ng/espeak-ng), which only the English voices use.
+voice-bn: VITS Bangla voice by @mobassir94, Apache 2.0. Weights stored in half precision.
+voice-en-woman, voice-en-man: Piper voices LJSpeech (public domain) and Joe (CC0), with English data from espeak-ng (GPL 3.0).
+listen-bn: vosk-model-small-streaming-bn by Alpha Cephei, Apache 2.0. Made smaller with 8-bit weights.
+listen-en (separate download): parakeet-tdt_ctc-110m by NVIDIA and Suno.ai, CC BY 4.0. 8-bit version from sherpa-onnx.
+clear: DPDFNet-2 48 kHz (dpdfnet2_48khz_hr) by Ceva, Apache 2.0.
+ort.mjs, ort.wasm, ort-wasm-simd-threaded.mjs: ONNX Runtime Web 1.31.1, MIT. Runs the Bangla voice.

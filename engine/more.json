@@ -1,0 +1,25 @@
+{
+ "listen-en": {
+  "pieces": 7,
+  "size": 136490421,
+  "files": [
+   [
+    "encoder.onnx",
+    131113202
+   ],
+   [
+    "decoder.onnx",
+    3955863
+   ],
+   [
+    "joiner.onnx",
+    1411403
+   ],
+   [
+    "tokens.txt",
+    9953
+   ]
+  ],
+  "licence": "CC BY 4.0, Parakeet by NVIDIA"
+ }
+}

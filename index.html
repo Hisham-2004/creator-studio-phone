@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<title>Kothachitro কথাচিত্র</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23E8286B'/><circle cx='16' cy='16' r='9' fill='white'/><circle cx='16' cy='16' r='5' fill='%23FFC629'/></svg>">
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#E8286B">
+</head>
+<body>
+<div id="home" hidden>
+  <header class="top"><h1 class="logo">কথাচিত্র</h1><span class="grow"></span><button class="jobchip" aria-expanded="false" hidden></button><button class="ghost theme" aria-label="Light or dark"></button></header>
+  <section id="maker" class="maker" hidden></section>
+  <main class="homebody" id="homeMain">
+    <section class="lead">
+      <div><h2>Write it. See it explained.</h2><p>Type a script in Bangla or English and get an animated video with a voice, captions and a presenter.</p>
+        <div class="row"><button id="newVideo" class="main">New video</button><button id="pasteScript">Empty studio</button><label class="file">Open a project file<input id="importFile" type="file" accept=".json,.kothachitro,application/json"></label></div></div>
+      <canvas id="demo" width="960" height="540" aria-label="A sample video playing without sound"></canvas>
+    </section>
+    <p id="broken" class="notice" role="status" hidden></p>
+    <section id="jobBox" hidden></section>
+    <section id="recentBox"><h2>Your videos</h2><div id="recent" class="cards"></div></section>
+    <section id="oldBox" class="creator moves" hidden><h2>Bring your work from the old Kothachitro</h2><p id="oldNote"></p><div class="row"><button id="oldGet" class="main">Bring my projects</button><button id="oldHide">I have none</button></div>
+      <p>Your AI keys, paid voice readings and downloaded voices are in the old program's folder. Paste where that folder is:</p><div class="row"><input id="oldPath" type="text" placeholder="C:\Users\me\Downloads\kothachitro" aria-label="Folder of the old Kothachitro"><button id="oldFolder">Copy them here</button></div></section>
+    <section id="ownBox" hidden><h2>Your templates</h2><div id="own" class="cards"></div></section>
+    <section><h2>Start with a template</h2><div id="templates" class="cards"></div></section>
+    <section id="exportsBox" hidden><h2>Finished videos</h2><ul id="exports" class="rows"></ul></section>
+    <section class="two"><div><h2>Voices</h2><p id="voiceNote"></p><ul id="voiceList" class="rows"></ul></div>
+      <div><h2>How it works</h2><ol class="how"><li>Press “New video” and paste your words. Plain writing is enough.</li><li>Choose a voice and a style.</li><li>Let Kothachitro plan the scenes, or do it yourself.</li><li>Look at the storyboard, press play, and change what you like.</li><li>Check the video, then make it. The template “কথাচিত্র শিখি” is a short tutorial you can play.</li></ol>
+      <h2>Your data</h2><p>Projects, recordings and videos stay in this browser. Only the words of a scene leave the device, when you use an online AI voice: they go to Microsoft's voice service. Offline voices send nothing. Your own recordings are read for subtitles on this device and are never uploaded. AI helpers are off until you set them up, and then only run when you press their button.</p><p id="space"></p><p><button id="install" hidden>Install as an app</button> <button id="erase">Delete all my data</button></p><div id="aiBox"><h2>AI helpers</h2><p id="aiState"></p><p><button id="aiSet">AI settings</button></p></div></div></section>
+  </main>
+</div>
+
+<div id="studio" hidden>
+  <header class="top">
+    <button id="goHome" class="ghost" aria-label="All videos"></button><button id="title" class="title" title="Rename"></button><span id="saved" role="status"></span><span class="grow"></span><button class="jobchip" aria-expanded="false" hidden></button>
+    <button id="undo" class="ghost" aria-label="Undo"></button><button id="redo" class="ghost" aria-label="Redo"></button><button class="ghost theme" aria-label="Light or dark"></button><button id="openMake" class="main">Make video</button>
+  </header>
+  <nav id="rail" role="tablist" aria-label="Tools"></nav>
+  <section id="panel" class="panel"></section>
+  <section class="stage" aria-label="Preview">
+    <div class="screen"><canvas id="view" aria-label="Video preview"></canvas></div>
+    <div class="transport">
+      <button id="prev" class="ghost" aria-label="Previous scene"></button><button id="play" class="round" aria-label="Play"></button><button id="next" class="ghost" aria-label="Next scene"></button>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position"><output id="clock">0:00</output>
+    </div>
+    <div id="strip" class="strip" aria-label="Scenes"></div>
+  </section>
+  <aside id="inspect" class="panel" aria-label="Selected scene"></aside>
+  <footer id="tl"><div class="tlbar"><button id="tlToggle" class="ghost small" aria-expanded="true">Timeline</button><span class="grow"></span><label class="inline">Zoom<input id="tlZoom" type="range" min="1" max="8" step="0.5" value="1"></label></div><div id="tlBox"><canvas id="tlCanvas"></canvas></div></footer>
+</div>
+<section id="tray" aria-label="Videos in the making" hidden></section>
+<div id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

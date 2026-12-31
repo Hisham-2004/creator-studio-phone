@@ -1,0 +1,186 @@
+{
+ "more": true,
+ "voice-bn": {
+  "pieces": 3,
+  "size": 57818882,
+  "files": [
+   [
+    "model.onnx",
+    57818297
+   ],
+   [
+    "tokens.txt",
+    585
+   ]
+  ],
+  "licence": "Apache 2.0, commercial use allowed"
+ },
+ "voice-en-woman": {
+  "pieces": 2,
+  "size": 33123800,
+  "files": [
+   [
+    "model.onnx",
+    32306609
+   ],
+   [
+    "tokens.txt",
+    940
+   ],
+   [
+    "espeak-ng-data/en_dict",
+    166944
+   ],
+   [
+    "espeak-ng-data/intonations",
+    2040
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en",
+    140
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-029",
+    335
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-GB-scotland",
+    295
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-GB-x-gbclan",
+    238
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-GB-x-gbcwmd",
+    188
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-GB-x-rp",
+    249
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-US",
+    257
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-US-nyc",
+    271
+   ],
+   [
+    "espeak-ng-data/phondata",
+    550424
+   ],
+   [
+    "espeak-ng-data/phonindex",
+    39074
+   ],
+   [
+    "espeak-ng-data/phontab",
+    55796
+   ]
+  ],
+  "licence": "Piper voice (MIT project), trained on public-domain recordings"
+ },
+ "voice-en-man": {
+  "pieces": 2,
+  "size": 32741450,
+  "files": [
+   [
+    "model.onnx",
+    31924300
+   ],
+   [
+    "tokens.txt",
+    899
+   ],
+   [
+    "espeak-ng-data/en_dict",
+    166944
+   ],
+   [
+    "espeak-ng-data/intonations",
+    2040
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en",
+    140
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-029",
+    335
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-GB-scotland",
+    295
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-GB-x-gbclan",
+    238
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-GB-x-gbcwmd",
+    188
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-GB-x-rp",
+    249
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-US",
+    257
+   ],
+   [
+    "espeak-ng-data/lang/gmw/en-US-nyc",
+    271
+   ],
+   [
+    "espeak-ng-data/phondata",
+    550424
+   ],
+   [
+    "espeak-ng-data/phonindex",
+    39074
+   ],
+   [
+    "espeak-ng-data/phontab",
+    55796
+   ]
+  ],
+  "licence": "Piper voice (MIT project), trained on CC0 recordings"
+ },
+ "listen-bn": {
+  "pieces": 2,
+  "size": 28572809,
+  "files": [
+   [
+    "encoder.onnx",
+    26214060
+   ],
+   [
+    "decoder.onnx",
+    2093080
+   ],
+   [
+    "joiner.onnx",
+    259417
+   ],
+   [
+    "tokens.txt",
+    6252
+   ]
+  ],
+  "licence": "Apache 2.0, by Alpha Cephei"
+ },
+ "clear": {
+  "pieces": 1,
+  "size": 10596848,
+  "files": [
+   [
+    "model.onnx",
+    10596848
+   ]
+  ],
+  "licence": "Apache 2.0, DPDFNet by Ceva"
+ }
+}
