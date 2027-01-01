@@ -88,10 +88,23 @@ export async function review(app, note = toast) {
   try { const shots = []; for (const s of list) { const f = await assets(app.p.id).get('img:' + s.id); shots.push({ prompt: s.prompt, image: await small(f, 512) }); } bad = (await api('ai/review', 'POST', { shots })).bad; } catch (e) { console.warn('The pictures were not checked:', e.message); return 0; }
   let fixed = 0; for (const b of bad.slice(0, keyless() ? 3 : Math.max(3, Math.ceil(list.length * .4)))) { const s = list[b.n - 1]; if (!s) continue; note(`Improving picture ${++fixed} of ${bad.length}: ${b.why}`); const next = { ...s, prompt: b.prompt || s.prompt, short: b.short || s.short }; try { await drawShot(app, next); s.prompt = next.prompt; s.short = next.short; } catch (e) { if (/used up/.test(e.message)) break; } } if (fixed) app.change({ film: { ...app.p.film } }); return fixed;
 }
+// A long story goes to Gemini in pieces of sixty scenes. Each piece knows the people of the ones before, so everybody keeps their face.
+async function directed(app, given, about) {
+  const SIZE = given.length > 75 ? 60 : 80, people = [], shots = [], known = new Map((app.p.film?.cast || []).map(p => [p.name, p.kind])), key = n => n.normalize('NFC').toLowerCase().trim();
+  for (let from = 0; from < given.length; from += SIZE) {
+    if (given.length > SIZE) toast(`Understanding the whole story: ${Math.round(from / given.length * 100)}%`);
+    const names = [...known].map(([n, k]) => `${n} (${(KINDS[k] || k || 'person').toLowerCase()})`).join(', '), tail = from ? ` This is the next piece of a longer story. Just before it: “${given.slice(Math.max(0, from - 4), from).map(s => s.text).join(' ').slice(-600)}”` : '';
+    const j = await api('ai/story', 'POST', { scenes: given.slice(from, from + SIZE), about: ([about || app.p.name, names ? `People already known from an earlier part. Use exactly these names for them: ${names}.` : ''].filter(Boolean).join(' ') + tail).slice(0, 1500), toon: vocab() }), ids = new Map();
+    for (const p of j.people || []) { const old = people.find(q => key(q.name || '') === key(p.name || '')) || p.teller && people.find(q => q.teller); if (old) { ids.set(p.id, old.id); continue; } let id = p.id; if (people.some(q => q.id === id)) id = `${id}x${from / SIZE}`.slice(0, 20); ids.set(p.id, id); people.push({ ...p, id }); known.set(p.name, p.kind); }
+    for (const s of j.shots || []) shots.push({ ...s, scene: s.scene + from, who: (s.who || []).map(w => ({ ...w, id: ids.get(w.id) ?? w.id })), ...(s.voice ? { voice: ids.get(s.voice) ?? s.voice } : {}) });
+  }
+  const seen = new Map(people.map(p => [p.id, 0])); for (const s of shots) for (const w of s.who) seen.set(w.id, (seen.get(w.id) || 0) + 1);
+  return { people: people.length > 12 ? [...people].sort((a, b) => !!b.teller - !!a.teller || seen.get(b.id) - seen.get(a.id)).slice(0, 12) : people, shots };
+}
 // Story cartoon: Gemini directs when it is there, otherwise the words themselves do. Nothing is drawn by an AI.
 export async function planToon(app) {
   const { scenes } = parseScript(app.p.source), T = app.video.timeline, talk = scenes.map((s, i) => [s, i]).filter(([s]) => s.speech && !isEnding(s)), given = talk.map(([s, i]) => ({ text: s.speech, seconds: Math.round((T.scenes[i]?.take.duration || 3) * 10) / 10 })), about = app.p.about || '';
-  let j = null, why = !ai.up ? 'phone' : !canHearOnline() ? 'key' : !agreed ? 'no' : given.length > 80 ? 'It has more than 80 scenes.' : ''; if (canHearOnline() && agreed && given.length <= 80) try { j = await api('ai/story', 'POST', { scenes: given, about: [about || app.p.name, app.p.film?.cast ? `People already known from an earlier part of this series. Use exactly these names for them: ${app.p.film.cast.map(p => `${p.name} (${KINDS[p.kind].toLowerCase()})`).join(', ')}.` : ''].filter(Boolean).join(' '), toon: vocab() }); } catch (e) { why = e.message; toast(`Gemini could not plan it, so the studio did: ${e.message}`); }
+  let j = null, why = !ai.up ? 'phone' : !canHearOnline() ? 'key' : !agreed ? 'no' : given.length > 360 ? 'It has more than 360 scenes.' : ''; if (canHearOnline() && agreed && given.length <= 360) try { j = await directed(app, given, about); } catch (e) { why = e.message; toast(`Gemini could not plan it, so the studio did: ${e.message}`); }
   const byAI = !!j; app.planner = byAI ? 'gemini' : why || 'key'; j ||= planLocal(given, about); const people = sameFaces(j.people.map(cleanPerson), app.p.film?.cast), blocks = toBlocks(app.p.source), shots = [], spare = byAI ? planLocal(given, about) : j;
   talk.forEach(([s, i], n) => {
     let mine = j.shots.filter(x => x.scene === n + 1), cast = people; if (!mine.length) { mine = spare.shots.filter(x => x.scene === n + 1).map(x => ({ ...x, who: x.who.map((w, k) => people[k] ? { ...w, id: people[k].id } : null).filter(Boolean) })); }
@@ -103,12 +116,12 @@ export async function planToon(app) {
 }
 /** Adds the channel's ending after the last scene, or takes it away. Its words are in the script, so they can be changed like any others. */
 export function setEnding(app, on) {
-  const blocks = toBlocks(app.p.source).filter(b => !isEnding(parseScript(b).scenes[0])), film = app.p.film, ch = channel(), places = PLACES.filter(k => ch[k]); if (film?.look !== 'toon') return app.change({ ending: on });
-  const shots = film.shots.filter(s => s.id !== ENDING); if (on && blocks.length && (ch.name || places.length)) {
-    const scary = shots.filter(s => s.mood === 'scary').length > 1, speech = endWords(ch, { bn: isBangla(app.p.source), scary }); shots.push(cleanShot({ id: ENDING, set: 'void', time: 'night', cam: 'wide', who: [], things: [], mood: scary ? 'scary' : 'calm', end: { name: ch.name, places, scary } }, film.people));
+  const blocks = toBlocks(app.p.source).filter(b => !isEnding(parseScript(b).scenes[0])), film = app.p.film, toon = film?.look === 'toon', ch = channel(), places = PLACES.filter(k => ch[k]), bn = isBangla(app.p.source), shots = (film?.shots || []).filter(s => s.id !== ENDING);
+  if (on && !app.p.endOwn && blocks.length && (ch.name || places.length)) {
+    const scary = shots.filter(s => s.mood === 'scary').length > 1, own = app.p.endText, speech = own && isBangla(own) === bn ? own : endWords(ch, { bn, scary, story: !!film }); if (toon) shots.push(cleanShot({ id: ENDING, set: 'void', time: 'night', cam: 'wide', who: [], things: [], mood: scary ? 'scary' : 'calm', end: { name: ch.name, places, scary } }, film.people));
     blocks.push(writeBlock({ heading: '', visual: `[shots: ${ENDING} @0]`, voice: '', speech, set: { go: 'none', hold: 1.6 } }));
   }
-  app.change({ ending: on, source: fromBlocks(blocks), film: { ...film, shots } });
+  app.change({ ending: on, source: fromBlocks(blocks), ...(toon ? { film: { ...film, shots } } : {}) });
 }
 export async function makeFilm(app, fresh) {
   if (app.p.film.look === 'toon') { const id = app.p.id; toast('Understanding the whole story'); if (fresh || !app.p.film.shots.length || !/\[shots:/.test(app.p.source)) await planToon(app); toast(''); return app.p?.id === id; }

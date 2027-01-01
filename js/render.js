@@ -1,6 +1,7 @@
 // Draws any moment of the video. The preview and the MP4 both call renderFrame, so they always match.
 import { drawShots } from './shots.js';
-import { toonAt, titleParts, openingTitle, drawTitle } from './toon.js';
+import { drawEnding } from './ending.js';
+import { saying, toonAt, titleParts, openingTitle, drawTitle } from './toon.js';
 import { mouthAt } from './avatar.js';
 import { drawAvatar } from './avatar.js';
 import { revealTimes, captionLines, spreadWords, formatLike, isEnding } from './script.js';
@@ -257,7 +258,7 @@ function drawScene(g, video, s, now, hits, frozen) {
   const drawn = s.visual ? (s.heading ? L.body : { ...L.body, y: L.head.y, h: L.body.h + L.body.y - L.head.y }) : L.body, who = s.actors.map((a, i) => actorAt(P.set(a, i), now, W / P.scale));
   const film = s.visual?.type === 'shots', spot = s.visual && !film ? itemSpot(s.visual, s.reveals.reduce((a, r, i) => now >= r - .1 ? i : a, 0), drawn) : null;
   const cam = cameraAt(set.cam || T.cam, now, s, { W, H, spot, people: who.map(a => a.x * P.scale), moves: s.reveals, place: !!place });
-  if (film && video.toon) toonAt(g, s, now, video.toon, W, H, mouthAt(s.take, now - s.lead)[0]); else if (film) drawShots(g, s, now, media, W, H, u, () => background(g, name, W, H, u), video.credit); else if (place) drawPlace(g, place, set.when || 'day', W, H, u, cam, now); else background(g, name, W, H, u);
+  if (film && video.end && isEnding(s)) drawEnding(g, now, W, H, { ...video.end, ...saying(s) }); else if (film && video.toon) toonAt(g, s, now, video.toon, W, H, mouthAt(s.take, now - s.lead)[0]); else if (film) drawShots(g, s, now, media, W, H, u, () => background(g, name, W, H, u), video.credit); else if (place) drawPlace(g, place, set.when || 'day', W, H, u, cam, now); else background(g, name, W, H, u);
   const world = fn => { g.save(); g.translate(W / 2 - cam.x * W * .138 * (place ? 1 : .22), H * .836 - cam.y * H * .054); g.scale(cam.zoom, cam.zoom); g.translate(-W / 2, -H * .836); fn(); g.restore(); };
   const solo = !s.visual && !place && !acting, plate = !!place || film;
 
@@ -309,20 +310,24 @@ function drawScene(g, video, s, now, hits, frozen) {
     })));
   }));
   if (T.bars && wide) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H * T.bars); g.fillRect(0, H * (1 - T.bars), W, H * T.bars); }
-  const title = film && video.toon && timeline.scenes.length > 2 && titleParts(s, first, !next || isEnding(next)); if (title) drawTitle(g, s, title, now, W, H, family('Hind Siliguri')); const own = film && video.toon && !title && openingTitle(timeline.scenes, at, video.title); if (own && now < own.s.duration) { if (!own.alone) { g.save(); g.globalAlpha = .42 * clamp((own.s.duration - now) / .5); g.fillStyle = '#03040C'; g.fillRect(0, 0, W, H); g.restore(); } drawTitle(g, own.s, own.parts, now, W, H, family('Hind Siliguri')); }
+  const title = film && video.toon && timeline.scenes.length > 2 && titleParts(s, first, !next || isEnding(next)); if (title) drawTitle(g, s, title, now, W, H, family('Hind Siliguri')); const own = film && video.toon && !title && openingTitle(timeline.scenes, at, video.title); if (own && now < own.s.duration) { if (!own.alone) { g.save(); g.globalAlpha = (video.strap ? .72 : .42) * clamp((own.s.duration - now) / .5); g.fillStyle = '#03040C'; g.fillRect(0, 0, W, H); g.restore(); } drawTitle(g, own.s, own.parts, now, W, H, family('Hind Siliguri')); }
   if (P.caps && !title && !own?.alone && !(isEnding(s) && H > W)) { const c = P.cap, by = look.names && s.say ? s.say : '', light = ['minimal', 'keyword'].includes(c.style || 'word'), box = drawCaption(g, s, now + s.start, L.cap, plate && light ? { ...T, ink: '#FFFFFF', big: '#FFE066' } : T, u, plate && light ? { ...c, outline: true } : c); if (box && by) nameTag(g, by, box, P.L.cap, u, T, video.cast?.find(q => q.name.toLowerCase() === by.toLowerCase())?.look.shirt); if (box) hits?.push({ id: 'caption', ...box, turn: 0 }); }
 }
 const BUILD_H = { tall: 1.07, short: .9, teen: .88, child: .72 }, spare = new Map(); // one spare canvas per size, for the two scenes of a transition
 export const CHANGE = .6;
+/** On a short: whose story this is, small at the top, where no app puts its buttons. */
+function strap(g, text, W, H, u) {
+  const size = 34 * u; g.save(); g.globalAlpha = 1; g.font = `800 ${size}px ${family('Anek Bangla')}`; const w = Math.min(W * .72, g.measureText(text).width), y = H * .085; g.textAlign = 'center'; g.fillStyle = 'rgba(8,5,12,.62)'; box(g, W / 2 - w / 2 - 26 * u, y - 30 * u, w + 52 * u, 60 * u, 30 * u, 'rgba(8,5,12,.62)'); g.fillStyle = '#FFD84A'; g.fillText(text, W / 2, y + size * .34, W * .72); g.restore();
+}
 export function renderFrame(g, video, t, hits) {
   const { timeline, look } = video, W = g.canvas.width, H = g.canvas.height, u = Math.min(W, H) / 1080;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   if (!timeline.scenes.length) return background(g, look.theme, W, H, u);
   t = clamp(t, 0, timeline.duration - 1e-4);
-  const i = timeline.scenes.findIndex(s => t < s.end), s = timeline.scenes[i], now = t - s.start, before = timeline.scenes[i - 1];
-  if (!before || s.go === 'none' || now >= CHANGE) return drawScene(g, video, s, now, hits);
+  const i = timeline.scenes.findIndex(s => t < s.end), s = timeline.scenes[i], now = t - s.start, before = timeline.scenes[i - 1], top = () => { if (video.strap && !isEnding(s)) strap(g, video.strap, W, H, u); };
+  if (!before || s.go === 'none' || now >= CHANGE) { drawScene(g, video, s, now, hits); return top(); }
   // both scenes are really drawn, and the new one arrives over the old one
   const key = W + 'x' + H; let c = spare.get(key); if (!c) { if (spare.size > 3) spare.clear(); c = new OffscreenCanvas(W, H).getContext('2d', { alpha: false }); spare.set(key, c); }
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; drawScene(c, video, s, now, hits); drawScene(g, video, before, before.duration - .001, null, true);
-  blend(g, s.go, now / CHANGE, c.canvas, W, H, u);
+  blend(g, s.go, now / CHANGE, c.canvas, W, H, u); top();
 }

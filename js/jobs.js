@@ -51,7 +51,7 @@ globalThis.kothachitroJobs = { hand(key) {
     agreed(c) { consent(c); },
     async made(r) { // one finished file
       if (!alive()) return; const { video, blob, timeline, url, kept: place, ...rest } = r, kept = place && await videos.get(place).catch(() => null), own = { ...structuredClone(rest), kept: place, video: structuredClone({ ...video, timeline: { ...video.timeline, scenes: video.timeline.scenes.map(s => ({ ...s, take: { ...s.take, buffer: null } })) } }), blob: kept?.blob || blob };
-      own.timeline = own.video.timeline; own.url = URL.createObjectURL(own.blob); if (!j.fresh) { if (!own.keys) forgetMade(j.id); j.fresh = true; } const m = made.get(j.id) || { result: null, posts: [] }; if (own.keys) { for (const r of m.posts) if (r.shape === own.shape) URL.revokeObjectURL(r.url); m.posts = [...m.posts.filter(r => r.shape !== own.shape), own]; j.posts = m.posts; } else m.result = own; made.set(j.id, m); j.file = own; tell(j);
+      own.timeline = own.video.timeline; own.url = URL.createObjectURL(own.blob); if (!j.fresh) { if (!own.keys) forgetMade(j.id); j.fresh = true; } const m = made.get(j.id) || { result: null, posts: [] }; if (own.keys) { const old = r => own.clip ? r.clip && (own.clip.n === 0 || r.clip.n === own.clip.n) : !r.clip && r.shape === own.shape; for (const r of m.posts) if (old(r)) URL.revokeObjectURL(r.url); m.posts = [...m.posts.filter(r => !old(r)), own]; j.posts = m.posts; } else m.result = own; made.set(j.id, m); j.file = own; tell(j);
     },
     end({ ok, note, tab, takes }) { if (takes) keepTakes(takes); if (tab) j.tab = tab; finish(j, ok ? 'done' : 'failed', note); } };
 } };

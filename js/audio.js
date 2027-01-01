@@ -117,13 +117,14 @@ export function polish(take) {
 }
 const mixed = b => { const o = new Float32Array(b.length); for (let c = 0; c < b.numberOfChannels; c++) b.getChannelData(c).forEach((v, i) => { o[i] += v / b.numberOfChannels; }); return o; };
 // Puts every voice, effect and the music on a sound context, starting `from` seconds into the video.
-export function schedule(ctx, out, timeline, { music = null, level = .1, duck = true, volume = 1, effects = 1, even = false, polished = false, story = null, storyLevel = 1, open = false } = {}, from = 0, to = timeline.duration, clock = 0) {
+export function schedule(ctx, out, timeline, { music = null, level = .1, duck = true, volume = 1, effects = 1, even = false, polished = false, story = null, storyLevel = 1, open = false, tail = null } = {}, from = 0, to = timeline.duration, clock = 0) {
   // A soft ceiling: quiet sound passes unchanged, loud peaks bend instead of crackling. It has no memory, so pieces still join exactly.
   if (!open) {
   const half = ctx.createGain(), soft = ctx.createWaveShaper(); half.gain.value = .5; soft.curve = ceiling(); half.connect(soft).connect(out); out = half; }
   const nodes = [], voice = ctx.createGain(); voice.gain.value = volume; voice.connect(out);
   const put = (buffer, a, dest) => { if (a >= to || a + buffer.duration <= from) return; const n = ctx.createBufferSource(); n.buffer = buffer; n.connect(dest); n.start(clock + Math.max(0, a - from), Math.max(0, from - a)); nodes.push(n); };
   for (const s of timeline.scenes) if (s.take.buffer) { let to = voice; const b = polished ? polish(s.take) : s.take.buffer; if (even && !polished) { to = ctx.createGain(); to.gain.value = evenGain(s.take); to.connect(voice); } put(b, at(s), to); }
+  if (tail?.buffer) put(tail.buffer, Math.round(timeline.duration * RATE) / RATE, out); // the person's own ending video
   for (const s of timeline.sounds || []) { const v = ctx.createGain(); v.gain.value = (s.level ?? 1) * effects; v.connect(out); put(effect('sound', s.name), Math.round(s.t * RATE) / RATE, v); }
   if (music && level > 0) {
     const n = ctx.createBufferSource(), g = ctx.createGain(), pts = musicCurve(timeline, level, duck); n.buffer = music; n.loop = true;

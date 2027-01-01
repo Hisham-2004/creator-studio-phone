@@ -44,7 +44,7 @@ export async function verify(blob, { width, height, duration }) {
   } finally { input.dispose?.(); }
 }
 async function encode(video, options, soft = false) {
-  const { quality = 1080, fps = 30, sound, onProgress, signal } = options;
+  const { quality = 1080, fps = 30, onProgress, signal, tail } = options, sound = tail ? { ...options.sound, tail } : options.sound;
   const [width, height] = frameSize(video.shape, quality), codec = await pickCodec(width, height, fps);
   if (!codec) return recordVideo(video, { ...options, width, height });
   await clearDisk(); const disk = navigator.storage?.getDirectory ? `export-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.mp4` : null; let good = false;
@@ -67,9 +67,9 @@ async function encode(video, options, soft = false) {
           else if (data.type === 'error') no(data.name === 'AbortError' ? new DOMException('Stopped', 'AbortError') : new Error(data.message));
         } catch (e) { no(e); }
       };
-      worker.postMessage({ type: 'start', video: plain, width, height, fps, bitrate: videoBitrate(width, height, fps), codec, piece: PIECE, disk, soft });
+      worker.postMessage({ type: 'start', video: plain, width, height, fps, bitrate: videoBitrate(width, height, fps), codec, piece: PIECE, disk, soft, tail: tail && { blob: tail.blob, duration: tail.duration } });
     });
-    onProgress?.(1); try { await verify(buffer, { width, height, duration: video.timeline.duration }); } catch (e) { throw new Error(`The finished file did not pass its check: ${e.message}.`); }
+    onProgress?.(1); try { await verify(buffer, { width, height, duration: video.timeline.duration + (tail?.duration || 0) }); } catch (e) { throw new Error(`The finished file did not pass its check: ${e.message}.`); }
     good = true; return { blob: buffer, codec, ext: 'mp4', width, height, disk };
   } finally { worker.terminate(); if (!good) dropFile(disk); }
 }

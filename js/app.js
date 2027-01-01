@@ -1,18 +1,21 @@
 import { $, el, icon, mmss, ask, toast, phone, hooks } from './ui.js';
 import { hand, KEY, addJob, jobOf, live, isLocked, madeFor, onJobs, setupJobs } from './jobs.js';
-import { parseScript, toBlocks, isBangla, recKey } from './script.js';
+import { parseScript, toBlocks, isBangla, recKey, writeBlock, ENDING, isEnding } from './script.js';
 import { newTakeId } from './duo.js';
 import { buildTimeline, renderFrame } from './render.js';
 import * as A from './audio.js';
-import { exportVideo, frameSize, dropStored } from './export.js';
+import { exportVideo, frameSize, dropStored, srt } from './export.js';
 import { cleanProject, newId, History } from './project.js';
 import { projects, videos, assets, migrate } from './store.js';
 import { loadFonts } from './fonts.js';
-import { server, connect, isHuman, spare, makeVoices, takeFor, recordings, forgetClone, forgetTake, nearest, recorded, heardTake, keepTakes, takeKeep } from './voices.js';
+import { server, connect, isHuman, isPaid, spare, makeVoices, takeFor, recordings, forgetClone, forgetTake, nearest, recorded, heardTake, keepTakes, takeKeep } from './voices.js';
 import { listen, canHear, rest, clearVoice, canClear, soundAdvice } from './local.js';
 import { matchTimes, toText, cutPoints } from './heard.js';
 import { PLACES_TO_POST } from './social.js';
-import { kitFor } from './post-kit.js';
+import { kitFor, channel } from './post-kit.js';
+import { clipsOf } from './clips.js';
+import { shortWords, tailFor } from './endings.js';
+import { PLACES } from './ending.js';
 import { inside, tellHome } from './studio.js';
 import { setupHome } from './home.js';
 import { setupMove } from './moved.js';
@@ -20,7 +23,7 @@ import { connectAI } from './ai.js';
 import { THEMES } from './themes.js';
 import { runCheck, fixAll } from './check.js';
 import { planAll } from './board.js';
-import { makeFilm, agree, canStory, canHearOnline, plannerSays, consent } from './story.js';
+import { setEnding, makeFilm, agree, canStory, canHearOnline, plannerSays, consent } from './story.js';
 import { makePanels, TABS } from './panels.js';
 import { makeTimeline } from './timeline.js';
 import { setupPlacing } from './place.js';
@@ -63,7 +66,7 @@ function travel(way) {
 function refresh() {
   const r = parseScript(app.p.source); app.scenes = r.scenes; app.problems = r.problems;
   app.selected = Math.max(0, Math.min(app.selected, app.scenes.length - 1));
-  app.video = { timeline: buildTimeline(app.scenes, app.scenes.map(s => takeFor(app.p, s) || A.silentTake(s.speech)), app.p.shape, app.p.look), look: app.p.look, shape: app.p.shape, media: app.media, cast: app.p.cast, title: app.p.opens ? app.p.title : '', credit: app.p.film?.credit, toon: app.p.film?.look === 'toon' ? app.p.film : null };
+  app.video = { timeline: buildTimeline(app.scenes, app.scenes.map(s => takeFor(app.p, s) || A.silentTake(s.speech)), app.p.shape, app.p.look), look: app.p.look, shape: app.p.shape, media: app.media, cast: app.p.cast, title: app.p.opens ? app.p.title : '', credit: app.p.film?.credit, toon: app.p.film?.look === 'toon' ? app.p.film : null, end: endCard(app.p) };
   const [w, h] = frameSize(app.p.shape, app.settings.light ? 432 : 720); if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
   const mark = JSON.stringify([{ ...app.p, updated: 0 }, app.settings, [...app.media.keys()], app.video.timeline.scenes.map(s => [!!s.take.buffer, s.duration])]); if (mark !== app.mark) { app.mark = mark; app.version++; } // so a check stays valid until the video really changes
   if ($('problems')) $('problems').textContent = app.problems.join('\n');
@@ -82,6 +85,7 @@ app.auto = async useAI => {
       const toon = app.p.film.look === 'toon'; if (!toon && !canStory()) { go('scenes'); return toast('AI pictures need both free keys. Add them in AI settings on the first screen.'); } if ((!toon || canHearOnline()) && !await agree(false, toon) && !toon) return go('scenes');
       const why = await app.voices(); if (why) { go('voice'); return toast(why); } go('scenes'); if (!await makeFilm(app)) return;
     } else { toast('Planning the scenes'); if (!await planAll(app, useAI)) return go('scenes'); }
+    if (app.p.ending && !app.scenes.some(isEnding)) setEnding(app, true);
     const why = await app.voices(); if (why) { go('voice'); return toast(why); }
     go('make'); const r = await runCheck(app); if (r?.found.some(f => f.fix && f.level !== 'suggestion')) await fixAll(app);
     if (!app.report || app.report.found.some(f => f.level === 'critical')) return toast('Some things must be fixed before the video can be made. They are listed here.');
@@ -185,26 +189,46 @@ app.deleteSample = async () => { await fetch('api/my-voice', { method: 'DELETE' 
 async function queue(list, quality, fps) {
   if (app.job || !app.scenes.length) return; pause(); if (stepTimer) step(); await saveNow();
   const job = addJob({ id: app.p.id, name: app.p.name, mode: 'make', list, settings: { ...app.settings, quality, fps }, live: { p: structuredClone(app.p), media: new Map(app.media), recordings: new Map(recordings), music, planner: app.planner, swapped: app.swapped } });
-  if (job) { if (!list.every(x => x.keys)) { app.result = null; app.posts = []; } app.showPanel(); toast('The video is being made. You can go on, or start another video, meanwhile.'); }
+  if (job) { if (!list.every(x => x.keys || x.shorts)) { app.result = null; app.posts = []; } app.showPanel(); toast('The video is being made. You can go on, or start another video, meanwhile.'); }
 }
 if (!hand) Object.defineProperty(app, 'job', { get: () => app.p ? jobOf(app.p.id) : null });
 const makeAll = (...a) => hand ? drawAllShapes(...a) : queue(...a);
 // One video, in the size you see. Another size is made only when it is asked for: drawn again for that frame, with the same voice and pictures, so nothing is cut off.
-app.make = ({ quality, fps }) => makeAll([{ shape: app.p.shape }], quality, fps);
+app.make = ({ quality, fps }) => makeAll([{ shape: app.p.shape }, ...(app.p.shorts.n ? [{ shorts: true }] : [])], quality, fps);
+app.cutShorts = () => makeAll([{ shorts: true }], +(app.result?.quality || app.settings.quality), +(app.result?.fps || app.settings.fps));
+app.playPart = async (from, to) => { pause(); app.hush(); seek(from); clearTimeout(app.partStop); await play(); const watch = () => { if (!playing) return; if (time >= to) return pause(); app.partStop = setTimeout(watch, 60); }; watch(); };
+app.clips = () => clipsOf(app.p, app.video.timeline);
 app.resize = shape => makeAll([{ shape, keys: Object.keys(PLACES_TO_POST).filter(k => PLACES_TO_POST[k].shape === shape) }], +(app.result?.quality || app.settings.quality), +(app.result?.fps || app.settings.fps));
+// Who the ending is for. It is drawn the same way in every style.
+function endCard(p) { const ch = channel(); return { name: ch.name, places: PLACES.filter(k => ch[k]), scary: (p.film?.shots || []).filter(x => x.mood === 'scary').length > 1 }; }
+// The last seconds of every short: where the whole story is. Its voice is made once; without a free voice the words are only shown.
+async function shortCard(app, clips) {
+  const ch = channel(); if (!app.p.shorts.end || !ch.name && !ch.youtube) return null; const speech = shortWords(app.p), s = parseScript(writeBlock({ heading: '', visual: `[shots: ${ENDING} @0]`, voice: '', speech, set: { go: 'none', hold: 1 } })).scenes[0];
+  if (!isHuman(app.p.voice) && !isPaid(app.p.voice) && app.p.voice !== 'mine') await makeVoices(app.p, [s], () => {}).catch(() => {});
+  return { s, take: takeFor(app.p, s) || A.silentTake(speech), end: { ...endCard(app.p), places: [PLACES.find(k => ch[k]) || 'youtube'], one: true } };
+}
+function shortVideo(app, clip, card, look, kit) {
+  const own = app.scenes.slice(clip.a, clip.b + 1).map(s => ({ ...s, set: { ...s.set, captions: '' } })), all = card ? [...own, card.s] : [...own], takes = own.map(s => takeFor(app.p, s) || A.silentTake(s.speech)); if (card) takes.push(card.take); look.shorts = true;
+  // YouTube counts up to three minutes as a Short, with the last card too
+  let T = buildTimeline(all, takes, 'tall', look); while (T.duration > 178 && own.length > 1) { own.pop(); all.splice(own.length, 1); takes.splice(own.length, 1); T = buildTimeline(all, takes, 'tall', look); }
+  return { ...app.video, shape: 'tall', look, media: new Map(app.media), cast: structuredClone(app.p.cast), ...(card ? { end: card.end } : {}), title: app.p.film?.look === 'toon' ? kit?.story.parts[0].hooks[0] || '' : '', strap: app.p.title || (/^Untitled/.test(app.p.name) ? '' : app.p.name), timeline: T };
+}
 async function drawAllShapes(list, quality, fps) {
   if (app.job || !app.scenes.length) return;
   pause(); if (app.result) URL.revokeObjectURL(app.result.url); app.result = null; app.posts.forEach(r => URL.revokeObjectURL(r.url)); app.posts = [];
   const job = app.job = { note: 'Making the voices first.', value: 0, stop: new AbortController() }, name = app.p.name; let note = '', failed = ''; await saveNow(); frozen = true; hand.note(job.note, 0); if (hand.mode === 'make') hand.drawing();
   try {
     const problem = await app.voices(); if (problem) throw new Error(problem); if (job.stop.signal.aborted) throw new DOMException('Stopped', 'AbortError'); rest(); hand.drawing();
-    for (const [n, { shape, keys }] of list.entries()) {
-      const t0 = performance.now(), look = structuredClone(app.p.look), of = list.length > 1 ? ` ${n + 1} of ${list.length}` : ''; if (keys) { look.safe = true; look.captions = true; }
-      const snap = { ...app.video, shape, look, media: new Map(app.media), cast: structuredClone(app.p.cast), timeline: keys ? buildTimeline(app.scenes.map(s => ({ ...s, set: { ...s.set, captions: '' } })), app.scenes.map(s => takeFor(app.p, s) || A.silentTake(s.speech)), shape, look) : app.video.timeline };
-      const { blob, codec, ext, disk } = await exportVideo(snap, { quality, fps, keep: n > 0, sound: sound(), signal: job.stop.signal, onRetry: () => { job.note = 'The graphics chip failed, so it is starting again without it.'; hand.note(job.note, job.value); }, onProgress: v => { job.value = (n + v) / list.length; job.note = v > .04 ? `Drawing video${of || ''}. About ${Math.ceil((performance.now() - t0) / 1000 * (1 / v - 1))} seconds left${of ? ' for this one' : ''}.` : `Drawing video${of || ''}.`; hand.note(job.note, job.value); } });
-      const d = snap.timeline.duration; note = `Done: ${mmss(d)}, ${(blob.size / 1e6).toFixed(1)} MB.${codec === 'avc' ? '' : codec === 'recorded' ? ' Recorded by playing it once, because this browser has no video encoder.' : ` Saved with ${codec.toUpperCase()}, because this browser has no H.264 encoder.`}${app.swapped ? ' ' + app.swapped : ''}${app.p.film?.look === 'toon' && app.planner && app.planner !== 'gemini' ? ' ' + plannerSays(app) : ''}`;
-      const s0 = snap.timeline.scenes[0], r = { blob, ext, name, note, quality, fps, shape, keys, timeline: snap.timeline, video: snap, at: Math.min(s0.end - .3, (s0.reveals.at(-1) ?? .5) + .9), url: '' }; try { r.kit = kitFor(app.p, app.scenes, shape, keys); } catch (e) { console.error(e); } if (keys) app.posts.push(r); else app.result = r;
-      r.kept = await keepVideo({ name: keys ? `${name} (${keys.map(k => PLACES_TO_POST[k].name).join(', ')})` : name, blob, ext, duration: d, at: Date.now(), kit: r.kit }); await hand.made(r); if (r.kept) await dropStored(disk);
+    const tail = list.some(x => !x.shorts) ? await tailFor(app.p) : null, picked = list.some(x => x.shorts) ? app.clips() : [], card = picked.length ? await shortCard(app, picked) : null, PHONE = ['shorts', 'fbreel', 'igreel', 'tiktok']; list = list.flatMap(x => x.shorts ? picked.map((c, i) => ({ shape: 'tall', keys: PHONE, clip: { ...c, n: i, of: picked.length } })) : [x]);
+    if (!list.length) throw new Error('This video is too short to cut Shorts from. Choose “Reels, Shorts and TikTok” under “Another size” instead.');
+    for (const [n, { shape, keys, clip }] of list.entries()) {
+      const t0 = performance.now(), look = structuredClone(app.p.look), of = list.length > 1 ? clip ? `: short ${clip.n + 1} of ${clip.of}` : picked.length ? ': the full one' : ` ${n + 1} of ${list.length}` : ''; if (keys) { look.safe = true; look.captions = true; }
+      const own = clip ? app.scenes.slice(clip.a, clip.b + 1) : app.scenes, kitOf = tl => { try { return kitFor(app.p, own, shape, keys, clip, tl, tl ? srt(tl) : ''); } catch (e) { console.error(e); return undefined; } }, kit0 = clip ? kitOf() : null;
+      const snap = clip ? shortVideo(app, clip, card, look, kit0) : { ...app.video, shape, look, media: new Map(app.media), cast: structuredClone(app.p.cast), timeline: keys ? buildTimeline(app.scenes.map(s => ({ ...s, set: { ...s.set, captions: '' } })), app.scenes.map(s => takeFor(app.p, s) || A.silentTake(s.speech)), shape, look) : app.video.timeline }, kit = kitOf(snap.timeline);
+      const { blob, codec, ext, disk } = await exportVideo(snap, { quality, fps, keep: n > 0, tail: clip ? null : tail, sound: clip ? { ...sound(), story: app.p.story && snap.toon ? score(snap.timeline, snap.toon) : null } : sound(), signal: job.stop.signal, onRetry: () => { job.note = 'The graphics chip failed, so it is starting again without it.'; hand.note(job.note, job.value); }, onProgress: v => { job.value = (n + v) / list.length; job.note = v > .04 ? `Drawing video${of || ''}. About ${Math.ceil((performance.now() - t0) / 1000 * (1 / v - 1))} seconds left${of ? ' for this one' : ''}.` : `Drawing video${of || ''}.`; hand.note(job.note, job.value); } });
+      const d = snap.timeline.duration + (!clip && tail ? tail.duration : 0); note = `Done: ${mmss(d)}, ${(blob.size / 1e6).toFixed(1)} MB.${codec === 'avc' ? '' : codec === 'recorded' ? ' Recorded by playing it once, because this browser has no video encoder.' : ` Saved with ${codec.toUpperCase()}, because this browser has no H.264 encoder.`}${app.swapped ? ' ' + app.swapped : ''}${app.p.film?.look === 'toon' && app.planner && app.planner !== 'gemini' ? ' ' + plannerSays(app) : ''}`;
+      const s0 = snap.timeline.scenes[0], r = { blob, ext, name, note, quality, fps, shape, keys, clip: clip && { n: clip.n, of: clip.of, from: clip.from, to: clip.to }, timeline: snap.timeline, video: snap, at: Math.min(s0.end - .3, (s0.reveals.at(-1) ?? .5) + .9), url: '', kit }; if (keys) app.posts.push(r); else app.result = r;
+      r.kept = await keepVideo({ name: clip ? `${name} - Short ${clip.n + 1}` : keys ? `${name} (${keys.map(k => PLACES_TO_POST[k].name).join(', ')})` : name, blob, ext, duration: d, at: Date.now(), kit: r.kit }); await hand.made(r); if (r.kept) await dropStored(disk);
     }
   } catch (e) { failed = note = e.name === 'AbortError' ? 'Stopped.' : e.message; if (e.name !== 'AbortError') console.error(e); }
   app.job = null; app.outcome = { ok: !failed, note };
@@ -216,8 +240,8 @@ const tl = makeTimeline($('tlCanvas'), { seek, select: i => app.selectScene(i, f
 const { panels, sceneEditor, sceneOps, recordingNow } = makePanels(app); app.ops = sceneOps;
 const outline = setupPlacing(app, view, { ops: sceneOps, busy: () => !!playing, sceneAt, draw, pick: i => { app.selected = i; timeline(); inspector(); } });
 function inspector() { if (app.wide() && !$('inspect').contains(document.activeElement)) $('inspect').replaceChildren(...sceneEditor()); }
-app.showPanel = () => { if (recordingNow()) return; const top = $('panel').scrollTop, same = $('panel').dataset.tab === tab; $('panel').replaceChildren(...panels[tab]()); $('panel').dataset.tab = tab; $('panel').scrollTop = same ? top : 0; for (const b of $('rail').children) b.setAttribute('aria-selected', b.dataset.tab === tab); document.activeElement?.closest?.('#inspect') && document.activeElement.matches('button') && document.activeElement.blur(); inspector(); };
-const go = t => { if (recordingNow()) return toast('Stop the recording first.'); tab = t; app.showPanel(); }; app.go = go;
+app.showPanel = () => { if (recordingNow()) return; const top = $('panel').scrollTop, same = $('panel').dataset.tab === tab; $('panel').replaceChildren(...panels[tab]()); $('panel').dataset.tab = $('studio').dataset.tab = tab; $('panel').scrollTop = same ? top : 0; for (const b of $('rail').children) b.setAttribute('aria-selected', b.dataset.tab === tab); document.activeElement?.closest?.('#inspect') && document.activeElement.matches('button') && document.activeElement.blur(); inspector(); };
+const go = t => { if (recordingNow()) return toast('Stop the recording first.'); if (t === 'make') app.makeView = 'video'; tab = t; app.showPanel(); }; app.go = go;
 $('rail').append(...TABS.map(([k, t, i]) => { const b = el('button', { role: 'tab', onclick: () => go(k) }, icon(i), t); b.dataset.tab = k; return b; }));
 for (const [id, n] of [['goHome', 'back'], ['undo', 'undo'], ['redo', 'redo'], ['prev', 'prev'], ['next', 'next']]) $(id).append(icon(n)); setPlay(false);
 for (const b of document.querySelectorAll('.theme')) { b.append(icon('moon')); b.onclick = () => { const t = document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.kothachitroTheme = t; } catch { /* private mode */ } if (app.video) timeline(); }; }
@@ -261,7 +285,7 @@ async function work() {
 // The storyboard: plan every scene, then the person looks at it.
 async function plan(useAI) {
   if (app.p.film) { const toon = app.p.film.look === 'toon'; if ((!toon || canHearOnline()) && !await agree(false, toon) && !toon) return go('scenes'), false; const why = await app.voices(); if (why) { go('voice'); toast(why); return false; } go('scenes'); return makeFilm(app); }
-  toast('Planning the scenes'); await planAll(app, useAI); return true;
+  toast('Planning the scenes'); await planAll(app, useAI); if (app.p.ending && !app.scenes.some(isEnding)) setEnding(app, true); return true;
 }
 let showHome;
 async function route() {

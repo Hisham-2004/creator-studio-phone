@@ -9,7 +9,12 @@ self.onmessage = ({ data }) => {
   else if (data.type === 'stop') { stopped = true; waiting?.(null); }
 };
 const stopCheck = () => { if (stopped) throw new DOMException('Stopped', 'AbortError'); };
-async function make({ video, width, height, fps, bitrate, codec, piece, disk, soft }) {
+// The person's own ending video, one picture after another, whole and in the middle.
+async function frameReader(blob, width, height, times) {
+  const input = new MB.Input({ source: new MB.BlobSource(blob), formats: MB.ALL_FORMATS }), first = await input.getFirstTimestamp(), list = new MB.CanvasSink(await input.getPrimaryVideoTrack(), { width, height, fit: 'contain', poolSize: 2 }).canvasesAtTimestamps(times.map(t => t + Math.max(0, first)));
+  return async () => { const { value, done } = await list.next(); return done ? null : value?.canvas; };
+}
+async function make({ video, width, height, fps, bitrate, codec, piece, disk, soft, tail }) {
   await loadFonts();
   if (!(await MB.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, bitrate: 160000 }))) (await import('../vendor/mediabunny-aac-encoder.min.mjs')).registerAacEncoder();
   const canvas = new OffscreenCanvas(width, height), g = canvas.getContext('2d', { alpha: false });
@@ -21,7 +26,7 @@ async function make({ video, width, height, fps, bitrate, codec, piece, disk, so
   out.addVideoTrack(pictures, { frameRate: fps }); out.addAudioTrack(sound);
   await out.start();
   try {
-    const end = video.timeline.duration, frames = Math.ceil(end * fps);
+    const own = video.timeline.duration, end = own + (tail?.duration || 0), frames = Math.ceil(end * fps), last = tail && await frameReader(tail.blob, width, height, Array.from({ length: frames - Math.ceil(own * fps) }, (_, i) => Math.min(tail.duration - .001, (Math.ceil(own * fps) + i) / fps - own)));
     let heard = 0, job = Promise.resolve();
     for (let i = 0; i < frames; i++) {
       stopCheck();
@@ -34,7 +39,7 @@ async function make({ video, width, height, fps, bitrate, codec, piece, disk, so
         job = sound.add(s).finally(() => s.close()); job.catch(() => {});
         heard += piece;
       }
-      renderFrame(g, video, t);
+      if (t < own) renderFrame(g, video, t); else { const c = await last(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; if (c) { g.fillStyle = '#000'; g.fillRect(0, 0, width, height); g.drawImage(c, 0, 0, width, height); } }
       await pictures.add(t, 1 / fps);
       if (i % 10 === 0) { postMessage({ type: 'progress', value: i / frames }); await new Promise(r => setTimeout(r)); }
     }

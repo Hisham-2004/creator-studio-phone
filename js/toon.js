@@ -126,7 +126,7 @@ function weather(g, shot, t, W, H, u, dark) {
   g.restore();
 }
 // The part of a scene that belongs to story cartoons: which shot is on, how far it is, and a short melt between two of them.
-const saying = s => ({ words: s.take.words, lead: s.lead, dur: s.duration, hook: (s.speech || '').normalize('NFC').match(/^[^।.!?,]{2,24}/u)?.[0].trim() || '' });
+export const saying = s => ({ words: s.take.words, lead: s.lead, dur: s.duration, hook: (s.speech || '').normalize('NFC').match(/^[^।.!?,]{2,24}/u)?.[0].trim() || '' });
 export function toonAt(g, s, now, film, W, H, open) {
   const items = s.visual.items, at = s.reveals; let i = 0; while (i + 1 < items.length && now >= at[i + 1]) i++;
   const one = k => { const shot = film.shots.find(x => x.id === items[k].text), a = k ? at[k] : 0, z = k + 1 < items.length ? at[k + 1] : s.duration; if (shot) drawToon(g, shot, film, now - a, clamp((now - a) / Math.max(.6, z - a)), s.start + now, W, H, open, shot.end && saying(s)); };

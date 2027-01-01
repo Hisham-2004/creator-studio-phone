@@ -33,8 +33,8 @@ export async function cover(video, seconds) { const [w, h] = frameSize(video.sha
 /** The other sizes of a finished video, made when they are asked for. */
 export const FRAMES = { tall: 'Reels, Shorts and TikTok (9:16)', wide: 'YouTube (16:9)', feed: 'Feed post (4:5)' };
 export function sizeBox(app) {
-  const r = app.result, posts = app.posts || [], long = tooLong('shorts', app.video.timeline.duration);
-  return el('div', { className: 'group sizes' }, el('h3', { textContent: 'Another size of this video' }), el('small', { textContent: 'It is drawn again for the new frame, with the same voice and pictures, so no words or faces are cut off.' }),
+  const r = app.result, posts = (app.posts || []).filter(p => !p.clip), long = tooLong('shorts', app.video.timeline.duration);
+  return el('div', { className: 'group sizes' }, el('h3', { textContent: 'The whole video in another size' }), el('small', { textContent: 'It is drawn again for the new frame, with the same voice and pictures, so no words or faces are cut off.' }),
     el('div', { className: 'row' }, ...Object.entries(FRAMES).filter(([s]) => s !== (r?.shape || app.p.shape)).map(([s, t]) => { const b = el('button', { textContent: posts.some(p => p.shape === s) ? `Make again: ${t}` : t, disabled: !!app.job || !app.scenes.length, onclick: () => app.resize(s) }); b.dataset.shape = s; return b; })),
     (r?.shape || app.p.shape) !== 'tall' && long ? el('small', { className: 'bad', textContent: long }) : '', ...posts.map(p => postCard(app, p)));
 }

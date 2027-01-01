@@ -2,7 +2,7 @@
 import { el, toast, fileName } from './ui.js';
 import { cues } from './export.js';
 import { postText, cover } from './social.js';
-import { postOf, thumbJpg } from './post-kit.js';
+import { postOf, thumbJpg, reachFor } from './post-kit.js';
 export const inside = globalThis.document?.documentElement.dataset.home === 'creator';
 const sent = new WeakMap(); // a finished video -> where it is in Creator Studio
 async function call(method, path, body, headers = {}) {
@@ -15,9 +15,9 @@ export const tellHome = what => { if (inside && parent !== window) parent.dispat
 // What the editor needs to know about a finished video.
 export function handoff(app, r) {
   const t = r.kit ? postOf(r.kit) : postText(app.p, app.scenes, r.keys || []);
-  return { name: (fileName(r.name) + (r.keys ? { wide: ' (wide)', tall: ' (reels)', feed: ' (post)' }[r.shape] || '' : '')).slice(0, 200), title: t.title, text: t.text, tags: t.tags, burned: !!r.video.look.captions, cues: cues(r.timeline).map(([start, end, text]) => ({ start: Math.max(0, start), end: Math.max(0, end), text })) };
+  return { name: (fileName(r.name) + (r.clip ? ` - Short ${r.clip.n + 1}` : r.keys ? { wide: ' (wide)', tall: ' (reels)', feed: ' (post)' }[r.shape] || '' : '')).slice(0, 200), title: t.title, text: t.text, tags: t.tags, search: r.kit ? reachFor(r.kit, r.kit.keys?.[0] || (r.kit.shape === 'tall' ? 'shorts' : 'youtube')).search : '', category: r.kit?.story.tone === 'bright' ? '27' : '24', synthetic: r.kit?.pictures === 'real', burned: !!r.video.look.captions, cues: cues(r.timeline).map(([start, end, text]) => ({ start: Math.max(0, start), end: Math.max(0, end), text })) };
 }
-const stamp = kit => kit ? JSON.stringify([kit.look, kit.typed, kit.story.title, kit.story.post, kit.shape]) : '', picture = r => r.kit ? thumbJpg(r.kit, r.kit.shape === 'tall') : cover(r.video, r.at);
+const stamp = kit => kit ? JSON.stringify([kit.look, kit.typed, kit.search, kit.story.title, kit.story.post, kit.shape]) : '', picture = r => r.kit ? thumbJpg(r.kit, r.kit.shape === 'tall') : cover(r.video, r.at);
 async function send(app, r, step) {
   const old = sent.get(r.blob), now = stamp(r.kit); if (old?.now === now) return old.to; const about = handoff(app, r); let id = old?.id;
   if (!id) { step('Copying the video…'); id = (await call('PUT', '/media/upload', r.blob, { 'X-File-Name': encodeURIComponent(`${about.name}.${r.ext}`) })).asset.id; } step(old ? 'Bringing the changes…' : 'Making the project…');

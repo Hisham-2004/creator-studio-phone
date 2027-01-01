@@ -5,7 +5,7 @@ import { ART } from './art.js';
 import { mixdown, evenGain } from './audio.js';
 import { pickCodec, frameSize } from './export.js';
 import { understand } from './suggest.js';
-import { tokens } from './script.js';
+import { tokens, ENDING } from './script.js';
 
 const lum = hex => { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return v[0] * .2126 + v[1] * .7152 + v[2] * .0722; };
 export const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
@@ -23,7 +23,7 @@ export async function checkVideo(ctx, onStep = () => {}) {
     else if (!s.speech) say('warning', i, 'Nobody speaks in this scene, so it is silent.');
     if (s.speech && !s.take.buffer && !s.take.knocks) say('critical', i, 'This scene has no voice yet.', () => ops.voices(), 'Make the voices');
     if (s.visual?.type === 'image' && !video.media.has(s.visual.items[0].text)) say('critical', i, `The picture “${s.visual.items[0].text}” is missing.`, () => ops.put(i, { visual: '' }), 'Remove the drawing');
-    if (s.visual?.type === 'shots' && !video.toon) { const gone = s.visual.items.filter(x => !video.media.has(x.text)).length; if (gone) say('critical', i, `${gone} AI picture${gone > 1 ? 's are' : ' is'} still missing. Open the storyboard and press “Draw the missing pictures”.`); }
+    if (s.visual?.type === 'shots' && !video.toon) { const gone = s.visual.items.filter(x => x.text !== ENDING && !video.media.has(x.text)).length; if (gone) say('critical', i, `${gone} AI picture${gone > 1 ? 's are' : ' is'} still missing. Open the storyboard and press “Draw the missing pictures”.`); }
     s.adds.forEach((a, n) => { if (a.raw.startsWith('image ') && !video.media.has(a.raw.slice(6).trim())) say('critical', i, `The picture “${a.raw.slice(6).trim()}” is missing.`, () => ops.put(i, { adds: s.adds.filter((_, k) => k !== n) }), 'Remove it'); });
     for (const it of [...(s.visual?.items || []), ...s.adds]) if (it.art && !ART[it.art]) say('critical', i, `There is no drawing called “:${it.art}:”.`);
     if (s.set.place && !PLACES[s.set.place]) say('warning', i, `There is no place called “${s.set.place}”.`, () => ops.put(i, { set: { ...s.set, place: '' } }), 'Remove it'); if (s.set.theme && !THEMES[s.set.theme]) say('warning', i, `There is no style called “${s.set.theme}”.`, () => ops.put(i, { set: { ...s.set, theme: '' } }), 'Remove it');
