@@ -311,7 +311,7 @@ if (KEY) { if (hand) work(); } else {
     if (moved && $('studio').hidden && $('maker').hidden) { showHome(); if (j.mode === 'plan' && j.state === 'done' && !document.querySelector('dialog[open]')) open(j.id, { tab: 'scenes' }); }
   }); addEventListener('hashchange', route); route(); if (inside) setupMove(() => { if (!$('home').hidden) showHome(); }).catch(e => console.warn(e));
 }
-if (!inside && !KEY && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').then(async () => {
+if (!inside && !globalThis.AndroidApp && !KEY && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').then(async () => {
   // one quiet reload on the very first visit, before anything is typed, so that the voice may use all cores
   await navigator.serviceWorker.ready; if (crossOriginIsolated || !server.phone) return; if (!navigator.serviceWorker.controller) await new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
   let once; try { once = sessionStorage.kothachitroCores; sessionStorage.kothachitroCores = '1'; } catch { once = '1'; } if (!once && !app.p && !location.hash && $('maker').hidden && !document.querySelector('dialog[open]')) location.reload();

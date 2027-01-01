@@ -4,13 +4,15 @@ import { pronounce, isBangla, recKey } from './script.js';
 import { matchTimes, cutPoints } from './heard.js';
 import { findPacks, packs, VOICES, speakHere, prepareHere, canHear, listen } from './local.js';
 import { ask } from './ui.js';
+import { phoneVoices, phoneSay } from './native.js';
 import { partsOf, joinParts } from './cast.js';
 export const server = { up: false, voices: {}, clone: false, mine: false, problem: '' };
 export async function connect() {
   await findPacks();
   try { const r = await fetch('api/status'), j = await r.json(); if (r.ok) Object.assign(server, j, { up: true }); else server.problem = j.error; } catch { server.problem = ''; }
+  const own = await phoneVoices().catch(() => ({})); if (Object.keys(own).length) { server.voices = { ...own, ...server.voices }; server.up = true; server.phone = true; }
   // Without a server, on a phone for example, the offline voices run inside the browser.
-  server.offline ||= {}; server.phone = !server.up; for (const [v, [pack, , name]] of Object.entries(VOICES)) if (packs?.[pack] && !server.voices[v]) { server.voices = { ...server.voices, [v]: name }; server.offline[v] = { here: true, ready: false, size: packs[pack].size, licence: packs[pack].licence }; server.up = true; }
+  server.offline ||= {}; server.phone ||= !server.up; for (const [v, [pack, , name]] of Object.entries(VOICES)) if (packs?.[pack] && !server.voices[v]) { server.voices = { ...server.voices, [v]: name }; server.offline[v] = { here: true, ready: false, size: packs[pack].size, licence: packs[pack].licence }; server.up = true; }
 }
 // The most human voices: Google reads the whole story in one go, so it flows like one person telling it.
 export const isHuman = v => /^human-/.test(v || '');
@@ -109,6 +111,7 @@ export async function speak(text, voice, { rate = 0, pitch = 0, words = [] } = {
   const say = pronounce(text, words), fixed = say.join(' ') !== text.split(/\s+/).filter(Boolean).join(' ');
   if (isHuman(voice)) { const t = say.join(' '); let got = await keptTelling(t, voice, rate); if (!got) { if (!await mayTell()) throw new Error('Nothing was sent. Choose another voice.'); [got] = await tellScenes([t], voice, rate); await keepTelling(t, voice, rate, got); } return humanTake(text, say, got); }
   if (here(voice)) { const t = say.join(' '), m = await hereTake(t, voice, rate), take = A.makeTake(text, m.buffer, m.words, fixed ? say : undefined); take.exact = false; take.lost = m.lost; return take; }
+  if (/^phone-/.test(voice)) { const t = fixed ? say.join(' ') : text, j = await phoneSay(t, voice, rate, pitch), take = A.makeTake(text, await A.decode(A.fromBase64(j.audio)), j.words, fixed ? say : undefined); if (!j.words.length) take.exact = false; take.lost = []; return take; }
   const r = await fetch('api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: fixed ? say.join(' ') : text, voice, rate, pitch }) }), j = await r.json();
   if (!r.ok) throw new Error(j.error);
   const take = A.makeTake(text, await A.decode(A.fromBase64(j.audio)), j.words, fixed ? say : undefined);

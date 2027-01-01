@@ -16,7 +16,8 @@ const TONE = { man: [-2, 0], woman: [0, 0], oldman: [-16, -16], oldwoman: [-14, 
 export function voiceOf(person, people, narrator, bangla, k) {
   if (person.voice && person.voice in k) return { voice: person.voice, pitch: 0, rate: 0 };
   const him = MEN.test(person.kind), away = /^offline-/.test(narrator), sets = bangla ? { on: him && !KID.test(person.kind) ? ['bn-BD-PradeepNeural', 'bn-IN-BashkarNeural'] : ['bn-BD-NabanitaNeural', 'bn-IN-TanishaaNeural'], off: KID.test(person.kind) ? ['offline-bn-young', 'offline-bn'] : him ? ['offline-bn-deep'] : ['offline-bn', 'offline-bn-young'] } : { on: him && !KID.test(person.kind) ? ['en-US-AndrewMultilingualNeural', 'en-GB-RyanNeural', 'en-US-BrianMultilingualNeural'] : ['en-US-EmmaMultilingualNeural', 'en-GB-SoniaNeural', 'en-US-AvaMultilingualNeural'], off: him ? ['offline-en-man'] : ['offline-en-woman'] };
-  let list = free(away ? sets.off : sets.on, k); if (!list.length) list = free(away ? sets.on : sets.off, k); if (!list.length) return null;
+  const near = /^phone-/.test(narrator) ? Object.keys(k).filter(v => v.startsWith(bangla ? 'phone-bn' : 'phone-en')) : []; // the phone does not say which of its voices are men
+  let list = near.length ? near : free(away ? sets.off : sets.on, k); if (!list.length) list = free(away ? sets.on : sets.off, k); if (!list.length) return null;
   const alike = people.filter(q => !q.teller && !q.voice && MEN.test(q.kind) === him && KID.test(q.kind) === KID.test(person.kind)), n = Math.max(0, alike.findIndex(q => q.id === person.id)), fresh = list.filter(v => v !== narrator), order = [...fresh, ...list.filter(v => v === narrator)], voice = order[n % order.length], again = Math.floor(n / order.length);
   let [pitch, rate] = TONE[person.kind] || [0, 0]; if (again) { pitch += again % 2 ? -12 : 12; rate += again % 2 ? -5 : 4; } if (voice === narrator && Math.abs(pitch) < 8) pitch += him ? -14 : 12; return { voice, pitch, rate };
 }

@@ -1,7 +1,8 @@
 // Small helpers for building the interface.
+import { native, hand } from './native.js';
 export const $ = id => document.getElementById(id);
 // On a phone the studio starts from a script only, and is set up to be quick. Tablets and computers get everything.
-export const phone = typeof navigator !== 'undefined' && !!(navigator.userAgentData?.mobile || (globalThis.matchMedia?.('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600));
+export const phone = typeof navigator !== 'undefined' && !!(globalThis.AndroidApp || navigator.userAgentData?.mobile || (globalThis.matchMedia?.('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600));
 export function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) { if (v === undefined || v === null) continue; if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); }
@@ -19,7 +20,7 @@ export function icon(name) {
   p.setAttribute('d', PATHS[name]); s.append(p); return s;
 }
 export const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-export function save(blob, name) { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+export function save(blob, name) { if (native) { hand(blob, name).catch(e => toast(e.message)); return; } const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 export const fileName = s => s.replace(/[\\/:*?"<>|#]/g, '').trim().slice(0, 80) || 'video';
 // In a hidden copy of the studio (see jobs.js), messages and questions go to the studio the person sees.
 export const hooks = { toast: null, ask: null };
